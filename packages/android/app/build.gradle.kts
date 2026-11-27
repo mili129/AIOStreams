@@ -40,7 +40,7 @@ android {
         versionCode = providers.gradleProperty("aiostreams.versionCode").map(String::toInt).getOrElse(1)
         buildConfigField("String", "WEB_URL", "\"\"")
         val feed = providers.gradleProperty("aiostreams.updateFeed")
-            .getOrElse("https://github.com/Viren070/AIOStreams/releases/download")
+            .getOrElse("https://github.com/mili129/AIOStreams/releases/download")  // fork: nu se actualizeaza din cel oficial
         buildConfigField("String", "UPDATE_FEED", "\"$feed\"")
         resValue("string", "app_name", "AIOStreams")
         val inspectable = providers.gradleProperty("aiostreams.inspectable").getOrElse("false")
@@ -80,6 +80,9 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // Fork mili129: langa aplicatia oficiala, cu numele ei, semnata cu cheia proprie.
+            applicationIdSuffix = ".mili"
+            resValue("string", "app_name", "AIOStreams Mili")
             signingConfig = signingConfigs.getByName("release").takeIf { it.storeFile != null }
         }
     }
