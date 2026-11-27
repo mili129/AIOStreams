@@ -58,8 +58,19 @@ function drawn() {
   return measured;
 }
 
+// mili: the server can get at most w1280 from TMDB and sends the (huge) original
+// above that, which a TV's CPU decodes whole; the page is 1280 wide, the screen 1920.
+const TV_BACKDROP_MAX = 1280;
+
 /** Device pixels per CSS pixel, as the page is drawn. */
 export const drawnRatio = () => drawn().ratio;
+
+// mili: see TV_BACKDROP_MAX.
+function cap(type: string, width: number): number {
+  return currentHost().tv && (type === 'Backdrop' || type === 'Thumb')
+    ? Math.min(width, TV_BACKDROP_MAX)
+    : width;
+}
 
 function image(
   client: JellyfinClient,
@@ -75,7 +86,7 @@ function image(
       : `/Items/${itemId}/Images/${type}`;
   return client.url(path, {
     tag,
-    maxWidth: size.maxWidth && deviceWidth(size.maxWidth),
+    maxWidth: size.maxWidth && cap(type, deviceWidth(size.maxWidth)),
     quality: 90,
   });
 }

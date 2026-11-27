@@ -99,7 +99,12 @@ export function useServerEvents(playing: boolean): void {
 
   React.useEffect(() => {
     if (playing || !held.current) return;
-    held.current = false;
-    void refresh.current();
+    // mili: after the stop report has landed, so the refresh after the playback covers it;
+    // the hold is cleared only when it runs, so a playback starting within the second keeps it.
+    const timer = setTimeout(() => {
+      held.current = false;
+      void refresh.current();
+    }, SETTLE_MS);
+    return () => clearTimeout(timer);
   }, [playing, refresh]);
 }

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Build "AIOStreams Mili" (fork mili129/AIOStreams, ramura mili) in containerul aio-android-build.
 # Rezultat: ~/android-build/aiostreams/out/aiostreams-mili-armeabi-v7a.apk (Mi Box = 32-bit).
-# Rulare: ~/android-build/aiostreams/build.sh
+# Rulare: ~/android-build/aiostreams/build.sh   (INSPECT=true pentru WebView depanabil prin adb, la masuratori)
 set -euo pipefail
 B=$HOME/android-build
 SRC=$HOME/aiostreams-app
@@ -23,7 +23,7 @@ docker run --rm --user "$(id -u):$(id -g)" \
     pnpm install --frozen-lockfile
     pnpm -F @aiostreams/web build:standalone
     cd packages/android
-    ./gradlew --no-daemon :app:assembleRelease -Paiostreams.versionCode=$VC
+    ./gradlew --no-daemon :app:assembleRelease -Paiostreams.versionCode=$VC -Paiostreams.inspectable=${INSPECT:-false}
   "
 APK=$(ls "$SRC"/packages/android/app/build/outputs/apk/release/*armeabi-v7a*.apk | head -1)
 cp "$APK" "$OUT/aiostreams-mili-armeabi-v7a.apk"
