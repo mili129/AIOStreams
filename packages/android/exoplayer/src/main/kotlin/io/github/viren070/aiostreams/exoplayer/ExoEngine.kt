@@ -82,6 +82,9 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 
+// mili: ExoPlayer's default is 8 s, long to wait on a host that does not answer.
+private const val CONNECT_TIMEOUT_MS = 4_000
+
 /**
  * ExoPlayer. libass draws ASS and text subtitles over the video; the player's
  * subtitle view draws pictures and captions.
@@ -90,8 +93,9 @@ import kotlinx.serialization.json.put
 class ExoEngine(private val context: Context) : Engine {
     private val main = Handler(Looper.getMainLooper())
     private val loader = Executors.newSingleThreadExecutor { Thread(it, "exo-loader") }
-    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true)
-    private val link = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setReadTimeoutMs(0)
+    // mili: a dead host failed only after the 8 s default; retries in cache/Stream.kt take over sooner.
+    private val http = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(CONNECT_TIMEOUT_MS)
+    private val link = DefaultHttpDataSource.Factory().setAllowCrossProtocolRedirects(true).setConnectTimeoutMs(CONNECT_TIMEOUT_MS).setReadTimeoutMs(0)
     private val cache = StreamCache(context, http, link)
     private val data = DefaultDataSource.Factory(context, cache.factory)
     private val frames = VideoFrames()

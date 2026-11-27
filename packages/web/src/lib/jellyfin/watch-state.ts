@@ -1,4 +1,8 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  type QueryClient,
+} from '@tanstack/react-query';
 import { useSession } from './session';
 import { useFeature } from './server-info';
 import type { BaseItemDto, BaseItemDtoQueryResult } from './types';
@@ -13,15 +17,90 @@ export function useRefreshAll() {
 
 const NOT_WATCH_STATE = new Set(['playback-info', 'segments']);
 
+// mili: leaving the player refetched all of Home three times in ~1 s: the
+// player's own refresh after the stop report, the server's UserDataChanged push
+// held during playback and released on leaving, and the push the server sends
+// for the stop itself. These are what depends on where playback stopped.
+export const POSITION_KINDS = new Set([
+  'resume',
+  'next-up',
+  'item',
+  'episodes',
+  'seasons',
+  'history',
+  'own-history',
+  'upcoming',
+  'own-total',
+  // mili: rows and grids behind the player stay mounted, so only marking them stale never refetches them.
+  'head',
+  'items',
+  'adjacent-episodes',
+]);
+
+/** Refreshes this close together are one. */
+export const COALESCE_MS = 1_000;
+/** The push that follows a stop report comes about a second after it. */
+export const PUSH_AFTER_PLAYBACK_MS = 3_000;
+
+const lastPlayback = new WeakMap<QueryClient, { at: number; key: string }>();
+
+const kindOf = (query: { queryKey: readonly unknown[] }) =>
+  String(query.queryKey[3]);
+
+/** What leaving the player refreshes: the position-dependent queries now, the rest only marked old. */
+export async function refreshAfterPlayback(
+  queryClient: QueryClient,
+  key: readonly unknown[]
+): Promise<void> {
+  const now = Date.now();
+  const id = JSON.stringify(key);
+  const last = lastPlayback.get(queryClient);
+  if (last && last.key === id && now - last.at < COALESCE_MS) return;
+  lastPlayback.set(queryClient, { at: now, key: id });
+  // mili: marked first, so the refetch below does not hold it back.
+  await queryClient.invalidateQueries({
+    queryKey: key,
+    predicate: (query) =>
+      !POSITION_KINDS.has(kindOf(query)) && !NOT_WATCH_STATE.has(kindOf(query)),
+    refetchType: 'none',
+  });
+  await queryClient.invalidateQueries({
+    queryKey: key,
+    predicate: (query) => POSITION_KINDS.has(kindOf(query)),
+  });
+}
+
+/** Skipped when a playback refresh just did what the push asks for. */
+export function refreshPushed(
+  queryClient: QueryClient,
+  key: readonly unknown[]
+): Promise<void> {
+  const last = lastPlayback.get(queryClient);
+  if (
+    last &&
+    last.key === JSON.stringify(key) &&
+    Date.now() - last.at < PUSH_AFTER_PLAYBACK_MS
+  )
+    return Promise.resolve();
+  return queryClient.invalidateQueries({
+    queryKey: key,
+    predicate: (query) => !NOT_WATCH_STATE.has(kindOf(query)),
+  });
+}
+
+/** After a playback ends; see {@link refreshAfterPlayback}. */
+export function useRefreshAfterPlayback() {
+  const queryClient = useQueryClient();
+  const key = useKey();
+  return () => refreshAfterPlayback(queryClient, key);
+}
+
 /** {@link useRefreshAll} for the server's pushes, which come during playback, so versions stay. */
 export function useRefreshWatchState() {
   const queryClient = useQueryClient();
   const key = useKey();
-  return () =>
-    queryClient.invalidateQueries({
-      queryKey: key,
-      predicate: (query) => !NOT_WATCH_STATE.has(String(query.queryKey[3])),
-    });
+  // mili: coalesced with the refresh after a playback, see above.
+  return () => refreshPushed(queryClient, key);
 }
 
 /** Marks as another user when the item is in that user's history. */

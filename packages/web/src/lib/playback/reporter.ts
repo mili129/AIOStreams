@@ -2,7 +2,7 @@ import React from 'react';
 import { ConnectionError, type JellyfinClient } from '@/lib/jellyfin/client';
 import { useReachable } from '@/lib/jellyfin/connection';
 import { TICKS_PER_MS } from '@/lib/format';
-import { useRefreshWatchState } from '@/lib/jellyfin/watch-state';
+import { useRefreshAll } from '@/lib/jellyfin/watch-state';
 import { useSession } from '@/lib/jellyfin/session';
 import { storage } from '@/lib/storage';
 
@@ -133,7 +133,8 @@ export class PlaybackReporter {
 export function usePendingStops(): void {
   const { client, user } = useSession();
   const reachable = useReachable();
-  const refresh = useRefreshWatchState();
+  // mili: a full refresh, not the push one, which is skipped right after a playback.
+  const refresh = useRefreshAll();
   const latest = React.useRef(refresh);
   latest.current = refresh;
   React.useEffect(() => {

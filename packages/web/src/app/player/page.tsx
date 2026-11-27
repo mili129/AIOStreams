@@ -24,7 +24,7 @@ import {
   usePlaybackInfoOptions,
   useSegments,
 } from '@/lib/jellyfin/playback-info';
-import { useRefreshAll } from '@/lib/jellyfin/watch-state';
+import { useRefreshAfterPlayback } from '@/lib/jellyfin/watch-state';
 import {
   findVersion,
   lastVersionOf,
@@ -532,7 +532,8 @@ function useReporting(
     };
   });
   const reporter = React.useRef<PlaybackReporter | null>(null);
-  const refreshAll = useRefreshAll();
+  // mili: only what depends on the position is refetched on leaving.
+  const refreshAll = useRefreshAfterPlayback();
   const refresh = React.useRef(refreshAll);
   refresh.current = refreshAll;
   const { started, paused, stream } = player.state;
