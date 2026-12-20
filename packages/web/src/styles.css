@@ -650,3 +650,25 @@ html[data-blur-spoilers]:not([data-tv])
     opacity: 0;
   }
 }
+
+/* mili: in the custom Android TV renderer, Radix exit animations can drop
+ * animationend and leave a closed modal/drawer visually stuck over the page
+ * while focus already returned behind it. Unmount closed overlays immediately. */
+[data-tv]
+  [data-state='closed']:is(
+    .UI-Modal__overlay,
+    .UI-Modal__content,
+    .UI-Drawer__overlay,
+    .UI-Drawer__content,
+    .UI-DropdownMenu__root,
+    .UI-DropdownMenu__subContent,
+    .UI-ContextMenu__root,
+    .UI-Popover__root,
+    .UI-HoverCard__root
+  ) {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+  opacity: 0 !important;
+  pointer-events: none !important;
+}
