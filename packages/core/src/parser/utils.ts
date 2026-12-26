@@ -6,6 +6,8 @@ import {
   getLanguageDisplayName,
 } from '../utils/index.js';
 import { MetadataTitle } from '../metadata/utils.js';
+import { PARSE_REGEX } from './regex.js';
+import { parseTorrentTitleCached } from './title.js';
 
 const logger = createLogger('parser');
 
@@ -334,6 +336,63 @@ export function reconcileParsedName(
   return {
     title: `${title} ${suffix}`,
     year: suffix === year && requestedYear !== Number(year) ? undefined : year,
+  };
+}
+
+const STEREO_TAGS = ['3D', 'H-SBS', 'H-OU'] as const;
+
+/** Splits a title at its 3D marker. Auro-3D is a sound format, not one. */
+function splitAtStereoMarker(
+  title: string
+): { name: string; tags: string[] } | undefined {
+  const match = PARSE_REGEX.visualTags['3D'].exec(title);
+  if (!match || /auro[\s._-]*$/i.test(title.slice(0, match.index))) {
+    return undefined;
+  }
+  const before = title.slice(0, match.index).replace(/[\s([._-]+$/, '');
+  const after = title
+    .slice(match.index + match[0].length)
+    .replace(/^[\s)\]._-]+/, '');
+  return {
+    name: before || after,
+    tags: STEREO_TAGS.filter((tag) =>
+      PARSE_REGEX.visualTags[tag].test(title.slice(match.index))
+    ),
+  };
+}
+
+/**
+ * Finds the 3D tags of a release that names them before its year, or has no
+ * year: the parser takes those for part of the title. In a film such as
+ * "Step Up 3D" they are, so the known titles, the main one first, decide.
+ */
+export function reconcileStereoTags(
+  parsed: { title?: string; visualTags: string[] },
+  names: (string | undefined)[],
+  titles: string[]
+): { title?: string; visualTags: string[] } {
+  if (!titles.length || splitAtStereoMarker(titles[0])) return parsed;
+
+  const index = getTitleIndex(titles);
+  const known = (index.normalised ??= new Set(titles.map(normaliseTitle)));
+  const read = (title: string | undefined) => {
+    const split = title ? splitAtStereoMarker(title) : undefined;
+    if (!title || !split) return undefined;
+    const nameIsKnown = known.has(normaliseTitle(split.name));
+    // Known only with the marker, it is an alternative title.
+    if (!nameIsKnown && known.has(normaliseTitle(title))) return undefined;
+    return { ...split, nameIsKnown };
+  };
+
+  const tags = names.flatMap((name) =>
+    name && PARSE_REGEX.visualTags['3D'].test(name)
+      ? (read(parseTorrentTitleCached(name).title)?.tags ?? [])
+      : []
+  );
+  const own = read(parsed.title);
+  return {
+    title: own?.nameIsKnown ? own.name : parsed.title,
+    visualTags: [...new Set([...parsed.visualTags, ...tags])],
   };
 }
 

@@ -22,6 +22,7 @@ import {
   normaliseTitle,
   preprocessTitle,
   reconcileParsedName,
+  reconcileStereoTags,
   titleMatchWithLang,
 } from '../parser/utils.js';
 import { normaliseCountryCode } from '../utils/countries.js';
@@ -497,9 +498,17 @@ class StreamFilterer {
           reconcileSliceStart = performance.now();
         }
         if (!stream.parsedFile?.title) continue;
+        const names = [stream.filename, stream.folderName];
+        const stereo = reconcileStereoTags(
+          stream.parsedFile,
+          names,
+          requestedTitleStrings
+        );
+        stream.parsedFile.title = stereo.title;
+        stream.parsedFile.visualTags = stereo.visualTags;
         const reconciled = reconcileParsedName(
           stream.parsedFile,
-          [stream.filename, stream.folderName],
+          names,
           requestedTitleStrings,
           requestedMetadata?.year
         );

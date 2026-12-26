@@ -5,7 +5,9 @@ import {
   getLanguagesAfterMarker,
   getRegexForTextAfterEmojis,
   extractInfoHashFromMagnet,
+  reconcileStereoTags,
 } from './utils.js';
+import FileParser from './file.js';
 
 const VALID_HASH = 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
 
@@ -149,5 +151,75 @@ describe('getRegexForTextAfterEmojis', () => {
       '*️⃣ Extended Edition\n📄 movie.mkv'.match(re)?.[1],
       'Extended Edition'
     );
+  });
+});
+
+describe('reconcileStereoTags', () => {
+  const read = (name: string, titles: string[], folder?: string) => {
+    const { title, visualTags } = reconcileStereoTags(
+      FileParser.parse(name),
+      [name, folder],
+      titles
+    );
+    return { title, visualTags };
+  };
+  const avatar = ['Avatar', 'Avatar 3D'];
+
+  for (const [name, tags] of [
+    ['Avatar.3D.2009.1080p.BluRay.x264.mkv', ['3D']],
+    ['Avatar.BD3D.2009.1080p.mkv', ['3D']],
+    ['Avatar (3D) (2009) 1080p.mkv', ['3D']],
+    ['Avatar 3D 1080p.mkv', ['3D']],
+    ['Avatar.3D.MVC.1080p.mkv', ['3D']],
+    ['3D.Avatar.2009.1080p.mkv', ['3D']],
+    ['Avatar.2009.3D.1080p.BluRay.mkv', ['3D']],
+    ['Avatar.3D.HSBS.2009.1080p.mkv', ['3D', 'H-SBS']],
+    ['Avatar.2009.1080p.BluRay.mkv', []],
+  ] as [string, string[]][]) {
+    it(`reads ${name}`, () => {
+      assert.deepEqual(read(name, avatar), {
+        title: 'Avatar',
+        visualTags: tags,
+      });
+    });
+  }
+
+  it('finds the tag in the folder name', () => {
+    const { visualTags } = read(
+      'Avatar.2009.1080p.mkv',
+      avatar,
+      'Avatar 3D 2009 1080p'
+    );
+    assert.deepEqual(visualTags, ['3D']);
+  });
+
+  it('tags a title that is not known word for word', () => {
+    assert.deepEqual(read('Avatar.Extended.3D.2009.1080p.mkv', avatar), {
+      title: 'Avatar Extended 3D',
+      visualTags: ['3D'],
+    });
+  });
+
+  it('leaves 2D releases of films named 3D alone', () => {
+    for (const [name, titles] of [
+      ['Step.Up.3D.2010.1080p.BluRay.mkv', ['Step Up 3D', 'Step Up 3']],
+      ['Step.Up.3D.2010.1080p.BluRay.mkv', ['Step Up 3', 'Step Up 3D']],
+      ['Piranha.3D.2010.1080p.mkv', ['Piranha 3D', 'Piranha']],
+      ['Spy.Kids.3-D.Game.Over.2003.1080p.mkv', ['Spy Kids 3-D: Game Over']],
+    ] as [string, string[]][]) {
+      assert.deepEqual(read(name, titles).visualTags, [], name);
+    }
+  });
+
+  it('still tags their 3D releases', () => {
+    const { title, visualTags } = read('Step.Up.3D.2010.3D.1080p.BluRay.mkv', [
+      'Step Up 3D',
+    ]);
+    assert.deepEqual([title, visualTags], ['Step Up 3D', ['3D']]);
+  });
+
+  it('does not take Auro-3D for a 3D picture', () => {
+    const { visualTags } = read('Auro.3D.Demo.2013.1080p.mkv', ['Demo']);
+    assert.deepEqual(visualTags, []);
   });
 });
